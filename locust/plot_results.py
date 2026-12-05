@@ -93,11 +93,11 @@ def plot_latency_and_throughput():
     ax2.set_ylabel("Response Time (ms)", fontsize=9.5)
     ax2.set_xticks(x)
     ax2.set_xticklabels(labels, fontsize=8.5)
-    ax2.legend(frameon=True, fontsize=8.5, loc="upper left")
+    ax2.legend(frameon=True, fontsize=8.3, loc="upper center", ncol=3)
     ax2.grid(axis="y", alpha=0.8)
     ax2.set_axisbelow(True)
     top_lat = max(p99) if p99 else 100
-    ax2.set_ylim(0, top_lat * 1.18)
+    ax2.set_ylim(0, top_lat * 1.28)
 
     fig.tight_layout(pad=1.6)
     fig.savefig(CHARTS_DIR / "latency_throughput.png", dpi=300)
@@ -166,15 +166,23 @@ def plot_hpa_timeline():
                 fontweight="bold",
             )
 
-    ax1.set_ylim(0, max(120, df["backend_cpu_m"].max() * 1.18))
+    ax1.set_ylim(0, max(120, df["backend_cpu_m"].max() * 1.16))
     lines = l1 + l2
     labels = [line.get_label() for line in lines]
-    ax1.legend(lines, labels, loc="upper left", fontsize=8.5, frameon=True)
+    ax1.legend(
+        lines,
+        labels,
+        bbox_to_anchor=(0.5, 1.02),
+        loc="lower center",
+        ncol=2,
+        fontsize=8.5,
+        frameon=True,
+    )
     plt.title(
         "GKE Horizontal Pod Autoscaler (HPA) Response & CPU Utilization Over Time",
         fontsize=11,
         fontweight="bold",
-        pad=12,
+        pad=28,
     )
     fig.tight_layout(pad=1.4)
     fig.savefig(CHARTS_DIR / "hpa_scaling_timeline.png", dpi=300)
@@ -206,8 +214,9 @@ def plot_endpoint_breakdown():
     ax1.set_yticks(y_pos)
     ax1.set_yticklabels(ep["Name"], fontsize=8.2)
     ax1.set_xlabel("Response Time at Peak Load (ms)", fontsize=9.2)
-    ax1.set_title("Per-Endpoint Latency (Stage 3: 150 Concurrent Users)", fontsize=10.2, fontweight="bold", pad=10)
-    ax1.legend(fontsize=8, loc="lower right")
+    ax1.set_xlim(0, max(140, float(ep["95%"].max()) * 1.18))
+    ax1.set_title("Per-Endpoint Latency (Stage 3: 150 Concurrent Users)", fontsize=10.2, fontweight="bold", pad=24)
+    ax1.legend(fontsize=8, bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=2, frameon=True)
     ax1.grid(axis="x", alpha=0.8)
     ax1.set_axisbelow(True)
 

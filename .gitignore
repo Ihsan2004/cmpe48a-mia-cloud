@@ -34,6 +34,9 @@ __pycache__/
 .pytest_cache/
 locust/.venv/
 locust/results/*.log
+locust/results/*.html
+locust/results/*_failures.csv
+locust/results/*_exceptions.csv
 
 # Go / Backend
 services/backend/server
