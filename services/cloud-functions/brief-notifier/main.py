@@ -108,17 +108,20 @@ def brief_notifier(request):
         if html_body:
             msg.add_alternative(html_body, subtype="html")
 
+        smtp_user = (os.getenv("SMTP_USER") or "").strip()
+        smtp_password = (os.getenv("SMTP_PASSWORD") or "").strip()
+
         if smtp_port == 465:
             with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10) as smtp:
-                if os.getenv("SMTP_USER") and os.getenv("SMTP_PASSWORD"):
-                    smtp.login(os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD"))
+                if smtp_user and smtp_password:
+                    smtp.login(smtp_user, smtp_password)
                 smtp.send_message(msg)
         else:
             with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as smtp:
                 if smtp.has_extn("starttls"):
                     smtp.starttls()
-                if os.getenv("SMTP_USER") and os.getenv("SMTP_PASSWORD"):
-                    smtp.login(os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD"))
+                if smtp_user and smtp_password:
+                    smtp.login(smtp_user, smtp_password)
                 smtp.send_message(msg)
         return _json_response({"status": "sent", "channel": "email"}, 200)
 

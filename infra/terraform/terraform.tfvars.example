@@ -1,0 +1,5 @@
+project_id                    = "your-gcp-project-id"
+region                        = "europe-west1"
+zone                          = "europe-west1-b"
+domain                        = "cmpe48a.syncrun.net"
+initial_allowed_signup_emails = "your-email@gmail.com"

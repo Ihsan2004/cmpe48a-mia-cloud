@@ -16,6 +16,7 @@
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+infra/terraform/.terraform-brief-notifier.zip
 
 # Node / Frontend / Meeting Bot
 node_modules/
@@ -25,12 +26,14 @@ logs/
 debug-videos/
 *.tsbuildinfo
 
-# Python / mia-search
+# Python / mia-search / Locust
 .venv/
 venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+locust/.venv/
+locust/results/*.log
 
 # Go / Backend
 services/backend/server
