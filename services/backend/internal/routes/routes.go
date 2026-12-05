@@ -41,6 +41,13 @@ func disabledAuthHandler(c *fiber.Ctx) error {
 	})
 }
 
+func disabledPasswordSignupHandler(c *fiber.Ctx) error {
+	return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+		"code":  "PASSWORD_SIGNUP_DISABLED",
+		"error": "Password-based signup is disabled. Please sign in with Google.",
+	})
+}
+
 // Setup configures all application routes.
 // storageClient may be nil — upload endpoints are skipped in that case so a
 // misconfigured deployment fails early rather than at upload time.
@@ -176,11 +183,17 @@ func Setup(
 	refreshLimit := authRateLimiter(60, time.Minute) // refresh, logout (higher since legit traffic)
 
 	passwordAuthDisabled := os.Getenv("DISABLE_PASSWORD_AUTH") == "true"
+	passwordSignupDisabled := os.Getenv("DISABLE_PASSWORD_SIGNUP") == "true"
 	if passwordAuthDisabled {
 		api.Post("/auth/signup", strictLimit, disabledAuthHandler)
 		api.Post("/auth/signin", loginLimit, disabledAuthHandler)
 		api.Post("/auth/forgot-password", strictLimit, disabledAuthHandler)
 		api.Post("/auth/reset-password", strictLimit, disabledAuthHandler)
+	} else if passwordSignupDisabled {
+		api.Post("/auth/signup", strictLimit, disabledPasswordSignupHandler)
+		api.Post("/auth/signin", loginLimit, authHandler.SignIn)
+		api.Post("/auth/forgot-password", strictLimit, disabledPasswordSignupHandler)
+		api.Post("/auth/reset-password", strictLimit, disabledPasswordSignupHandler)
 	} else {
 		api.Post("/auth/signup", strictLimit, authHandler.SignUp)
 		api.Post("/auth/signin", loginLimit, authHandler.SignIn)

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"mia-website/backend/internal/models"
@@ -22,6 +23,8 @@ type AuthService struct {
 	jwtSecret []byte
 }
 
+var ensureResetTableOnce sync.Once
+
 func NewAuthService() (*AuthService, error) {
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
@@ -32,9 +35,13 @@ func NewAuthService() (*AuthService, error) {
 		jwtSecret: []byte(jwtSecret),
 	}
 
-	// Ensure password reset table exists
-	if err := service.EnsureResetTokenTableExists(context.Background()); err != nil {
-		slog.Warn("failed to ensure password reset table exists", "error", err)
+	// Ensure password reset table exists once per process when DB is initialized
+	if repository.DB != nil {
+		ensureResetTableOnce.Do(func() {
+			if err := service.EnsureResetTokenTableExists(context.Background()); err != nil {
+				slog.Warn("failed to ensure password reset table exists", "error", err)
+			}
+		})
 	}
 
 	return service, nil

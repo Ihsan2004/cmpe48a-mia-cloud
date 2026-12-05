@@ -48,6 +48,13 @@ func (h *AuthHandler) SignUp(c *fiber.Ctx) error {
 		})
 	}
 
+	if !isEmailAllowedForSignup(req.Email) {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"code":  "SIGNUP_NOT_ALLOWED",
+			"error": "This email address is not permitted to create an account.",
+		})
+	}
+
 	// Validate consent payload BEFORE creating the user. Bail with
 	// 400/409 here so we don't end up with an orphan user row when
 	// the client sent stale or missing consents.

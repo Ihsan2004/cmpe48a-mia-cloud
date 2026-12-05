@@ -67,13 +67,19 @@ func (h *AuthHandler) GoogleDesktopSignIn(c *fiber.Ctx) error {
 
 	ctx := context.Background()
 
-	email, fullName, googleSub, err := resolveGoogleIdentity(ctx, req, desktopClientID)
+	email, fullName, googleSub, emailVerified, err := resolveGoogleIdentity(ctx, req, desktopClientID)
 	if err != nil {
 		return apperror.Send(c, apperror.BadGateway("Google kimliği doğrulanamadı.", err), "google_desktop_verify", requestID)
 	}
 	if email == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"error": "Email claim missing from Google token",
+		})
+	}
+	if !emailVerified {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"code":  "EMAIL_NOT_VERIFIED",
+			"error": "Google account email must be verified.",
 		})
 	}
 
@@ -86,6 +92,12 @@ func (h *AuthHandler) GoogleDesktopSignIn(c *fiber.Ctx) error {
 
 	user, err := authService.GetUserByEmail(ctx, email)
 	if err != nil {
+		if !isEmailAllowedForSignup(email) {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+				"code":  "SIGNUP_NOT_ALLOWED",
+				"error": "This Google account is not authorized to sign up.",
+			})
+		}
 		randomPassword := fmt.Sprintf("oauth_desktop_%s_%d", googleSub, time.Now().UnixNano())
 		user, err = authService.CreateUser(ctx, email, randomPassword, fullName)
 		if err != nil {
@@ -142,7 +154,7 @@ func (h *AuthHandler) GoogleDesktopSignIn(c *fiber.Ctx) error {
 // tokeninfo endpoint. The endpoint validates the signature for id_tokens and
 // the liveness + audience for access_tokens. id_token is preferred because it
 // carries the email and name claims without an extra userinfo call.
-func resolveGoogleIdentity(ctx context.Context, req googleDesktopSignInRequest, expectedAudience string) (email, fullName, sub string, err error) {
+func resolveGoogleIdentity(ctx context.Context, req googleDesktopSignInRequest, expectedAudience string) (email, fullName, sub string, emailVerified bool, err error) {
 	var info *googleTokenInfo
 
 	if req.GoogleIDToken != "" {
@@ -151,14 +163,14 @@ func resolveGoogleIdentity(ctx context.Context, req googleDesktopSignInRequest, 
 		info, err = fetchTokenInfo(ctx, "access_token", req.GoogleAccessToken)
 	}
 	if err != nil {
-		return "", "", "", err
+		return "", "", "", false, err
 	}
 
 	if info.Aud != expectedAudience {
-		return "", "", "", fmt.Errorf("token audience mismatch: got %q", info.Aud)
+		return "", "", "", false, fmt.Errorf("token audience mismatch: got %q", info.Aud)
 	}
 
-	return info.Email, info.Name, info.Sub, nil
+	return info.Email, info.Name, info.Sub, isGoogleTokenInfoEmailVerified(info.EmailVerified), nil
 }
 
 func fetchTokenInfo(ctx context.Context, kind, token string) (*googleTokenInfo, error) {

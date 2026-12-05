@@ -161,8 +161,10 @@ func (h *AuthHandler) GoogleCallback(c *fiber.Ctx) error {
 		storedState = c.Cookies("oauth_state")
 	}
 
-	// Allow bypassing state check in development mode (for testing)
+	// Allow bypassing state check only in explicit development mode; disable magic-state
+	// CSRF bypass when restricted signup/auth modes are enabled.
 	allowStateBypass := os.Getenv("OAUTH_ALLOW_STATE_BYPASS") == "true"
+	magicBypassAllowed := os.Getenv("DISABLE_PASSWORD_SIGNUP") != "true" && os.Getenv("DISABLE_PASSWORD_AUTH") != "true"
 
 	// Determine mode and check for Magic State
 	var isMagicLink bool
@@ -176,8 +178,10 @@ func (h *AuthHandler) GoogleCallback(c *fiber.Ctx) error {
 			if len(parts) >= 2 {
 				magicUserID = parts[1]
 			}
-			// Magic link doesn't require stored state check since it's initiated from email
-			allowStateBypass = true
+			// Magic link bypasses cookie check only when explicitly permitted
+			if magicBypassAllowed {
+				allowStateBypass = true
+			}
 		}
 	}
 
@@ -268,6 +272,13 @@ func (h *AuthHandler) GoogleCallback(c *fiber.Ctx) error {
 		return apperror.Send(c, apperror.BadGateway("Google kullanıcı bilgileri alınamadı. Lütfen tekrar deneyin.", err), "google_userinfo", requestID)
 	}
 
+	if !isGoogleEmailVerified(userInfo.VerifiedEmail) {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"code":  "EMAIL_NOT_VERIFIED",
+			"error": "Google account email must be verified.",
+		})
+	}
+
 	// Auth Logic
 	authService, err := services.NewAuthService()
 	if err != nil {
@@ -284,15 +295,20 @@ func (h *AuthHandler) GoogleCallback(c *fiber.Ctx) error {
 		// ----------------
 		muid, err := uuid.Parse(magicUserID)
 		if err == nil {
-			user, err = authService.GetUserByID(ctx, muid)
+			fetchedUser, lookupErr := authService.GetUserByID(ctx, muid)
 			// Verify it's the same email to prevent attack
-			if err == nil && user.Email == userInfo.Email {
+			if lookupErr == nil && fetchedUser != nil && strings.EqualFold(fetchedUser.Email, userInfo.Email) {
+				user = fetchedUser
 				// Mark as verified
 				_, _ = repository.DB.Exec(ctx, "UPDATE public.users SET email_verified = TRUE WHERE id = $1", user.ID)
 				isNewUser = true // Treat as "new" login effectively
 			} else {
 				// Email mismatch or user not found, fallback to standard flow
-				slog.Warn("Magic link user mismatch", "request_id", c.Locals("requestID"), "user_email", user.Email, "google_email", userInfo.Email)
+				var existingEmail string
+				if fetchedUser != nil {
+					existingEmail = fetchedUser.Email
+				}
+				slog.Warn("Magic link user mismatch", "request_id", c.Locals("requestID"), "user_email", existingEmail, "google_email", userInfo.Email)
 				user = nil
 			}
 		}
@@ -303,6 +319,12 @@ func (h *AuthHandler) GoogleCallback(c *fiber.Ctx) error {
 		// ------------------------
 		existingUser, err := authService.GetUserByEmail(ctx, userInfo.Email)
 		if err != nil {
+			if !isEmailAllowedForSignup(userInfo.Email) {
+				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+					"code":  "SIGNUP_NOT_ALLOWED",
+					"error": "This Google account is not authorized to sign up.",
+				})
+			}
 			// CREATE NEW USER
 			randomPassword := fmt.Sprintf("oauth_%s_%d", userInfo.Id, time.Now().UnixNano())
 			user, err = authService.CreateUser(ctx, userInfo.Email, randomPassword, userInfo.Name)
