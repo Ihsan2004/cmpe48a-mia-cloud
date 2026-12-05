@@ -2,52 +2,27 @@
 
 **Course:** CMPE 48A — Cloud Computing  
 **Student:** Faik İhsan Südüpak (`2022400084`)  
-**Project Type:** Individual Term Project
+**Project Type:** Individual Term Project (+ Terraform IaC Bonus)  
+**Target GCP Region:** `europe-west1` (`europe-west1-b`)
 
 ## Overview
 
-**MIA** is an AI-powered meeting intelligence and pre-meeting briefing platform. An automated browser bot joins online meetings (Google Meet, Microsoft Teams, Zoom), filters silence via local Voice Activity Detection (VAD), streams audio in real time over WebSocket to the **ElevenLabs Scribe v2 Realtime API**, and writes speaker-attributed `transcript_segments` directly to PostgreSQL (`pgvector`). Once the meeting ends, the Go backend orchestrates transcript correction, OpenAI summarization, decision extraction, vector indexing, and pre-meeting brief delivery via a serverless Google Cloud Function (`brief-notifier`).
+**MIA** is a cloud-native AI meeting intelligence and pre-meeting briefing platform integrating **GKE (Kubernetes + HPA)**, a stateful **Compute Engine (GCE) VM**, **Cloud SQL for PostgreSQL 16 (`pgvector`)**, and **Google Cloud Functions (2nd Gen)**, provisioned end-to-end with **Terraform**.
 
-All Supabase runtime/build dependencies have been removed so the entire stack runs natively on standard PostgreSQL + `pgvector` locally (`docker compose`) and on **Google Cloud Platform (GCP)**.
+An automated browser bot (`meeting-bot`) joins live online meetings (Google Meet, Microsoft Teams, Zoom), filters silence via local ONNX/WebRTC Voice Activity Detection (VAD), streams 16 kHz PCM audio over WebSocket to the **ElevenLabs Scribe v2 Realtime API**, and writes speaker-attributed `transcript_segments` into PostgreSQL. After the meeting ends, `mia-backend` triggers transcript correction, OpenAI summarization and decision extraction (`mia-search`), `pgvector` indexing, and serverless pre-meeting brief delivery (`brief-notifier`).
 
-## Local Quickstart (Single Command with Docker Compose)
+All Supabase runtime/build dependencies were removed so the stack runs on standard PostgreSQL + `pgvector` both locally (`docker compose`) and on **Google Cloud Platform (GCP)**.
 
-Every service builds from its own isolated `Dockerfile` and connects via standard environment variables.
-
-### 1. Configure Environment
-```bash
-cp env.example .env
-```
-Open `.env` and fill in your secrets:
-- `JWT_SECRET` (at least 32 random characters)
-- `INTERNAL_SERVICE_SHARED_SECRET`, `MIA_BOT_API_KEY` (random strings for internal service authentication)
-- `OPENAI_API_KEY` (for summarization, extraction, and embeddings)
-- `ELEVENLABS_API_KEY` (for real-time STT inside `meeting-bot`)
-- *(Optional)* `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (for Google Calendar OAuth) and `SMTP_*` (otherwise `brief-notifier` runs in dry-run mode)
-
-### 2. Start All Services
-```bash
-docker compose up --build
-```
-PostgreSQL (`pgvector/pgvector:pg16`) initializes automatically from `sql/000_init_postgres.sql`.
-
-### 3. Open the App & Create an Account
-- **Web Dashboard:** `http://localhost:3000`
-- **Signup / Login:** Native email + password signup (`POST /api/auth/signup`) works immediately without Google OAuth or SMTP verification; accept the consent checkboxes on `/signup` to enter the dashboard.
-- **API Health Checks:**
-  - `mia-backend`: `http://localhost:8080/health` (also proxied via `http://localhost:3000/api/...`)
-  - `mia-search`: `http://localhost:8000/health`
-  - `meeting-bot`: `http://localhost:3001/health`
-  - `brief-notifier`: `http://localhost:8081/health`
+---
 
 ## Repository Layout
 
 ```text
 cmpe48a-mia-cloud/
 ├── docker-compose.yml             # Local full-stack orchestration (6 services)
-├── env.example                    # Sanitized environment template (zero secrets)
+├── env.example                    # Sanitized local environment template (zero secrets)
 ├── services/
-│   ├── backend/                   # Go Fiber API, auth, calendar sync, bot dispatcher, workers
+│   ├── backend/                   # Go Fiber REST/WS API, auth guards, calendar sync, workers
 │   ├── frontend/                  # React + Vite SPA + Nginx same-origin reverse proxy
 │   ├── mia-search/                # Python FastAPI service (psycopg + pgvector + OpenAI)
 │   ├── meeting-bot/               # Playwright + Chromium + VAD + ElevenLabs Live WS STT
@@ -56,19 +31,101 @@ cmpe48a-mia-cloud/
 ├── sql/
 │   └── 000_init_postgres.sql      # Standalone PostgreSQL 16 + pgvector schema
 ├── infra/
-│   ├── terraform/                 # GCP Infrastructure-as-Code (Phase 3)
-│   └── k8s/                       # GKE Deployments, Services, Ingress, HPA manifests (Phase 3)
-├── locust/                        # Locust performance test scripts (Phase 4)
-└── docs/                          # Architecture diagram, Phase 1 PDF report & plan
+│   ├── terraform/                 # GCP IaC: VPC, NAT, AR, Secret Manager, Cloud SQL, GKE, VM, CFv2
+│   └── k8s/                       # GKE Deployments, Services, BackendConfigs, Ingress, HPA, DB Job
+├── scripts/
+│   ├── build_push_images.sh       # Cloud Build linux/amd64 container build & Artifact Registry push
+│   ├── sync_secrets_and_deploy.sh # Sync GCP Secret Manager -> GKE Secrets + deploy GKE & GCE VM
+│   └── set_user_secrets.sh        # Interactive helper to populate user API/OAuth secrets
+├── locust/
+│   ├── locustfile.py              # External Locust scenarios (GKE Ingress + Cloud Function)
+│   ├── run_experiments.sh         # Staged benchmark runner + 5s GKE HPA/top metrics sampler
+│   ├── plot_results.py            # Matplotlib chart generator -> docs/charts/
+│   └── results/                   # Sanitized benchmark CSV summaries
+└── docs/
+    ├── architecture-phase1.svg    # Phase 1 tentative architecture diagram
+    ├── architecture-final.svg     # Final deployed GCP architecture diagram
+    ├── charts/                    # Rendered Locust + HPA performance charts
+    ├── CMPE48A_Phase1_Report.pdf  # Phase 1 design & cost report
+    ├── CMPE48A_Final_Report.pdf   # Final technical report & evaluation PDF
+    ├── DEMO_SCRIPT.md             # ≤ 2-minute demo video shotlist
+    └── GCP_DEPLOYMENT_PLAN.md     # Phased implementation & security plan
 ```
 
-## Mapping to GCP Architecture (CMPE 48A)
+---
 
-The exact same per-service `Dockerfile` images and environment variables map cleanly to the required GCP compute paradigms without code changes:
+## Architecture Mapping (Local Docker -> GCP)
 
-| Service | Local (`docker-compose.yml`) | GCP Target Deployment |
+| Component | Local (`docker-compose.yml`) | Deployed GCP Resource (`europe-west1`) |
 |---|---|---|
-| `mia-frontend`, `mia-backend`, `mia-search` | Separate containers on `mia-network` | **GKE (Kubernetes)** Deployments + Services + Ingress + **HPA** (`BACKEND_UPSTREAM` & `NGINX_RESOLVER` configured for `kube-dns`) |
-| `meeting-bot` | Container with `Xvfb` + `PulseAudio` (no `/var/run/docker.sock`) | Dedicated **Compute Engine (GCE) VM** (`e2-medium`) running the bot container; reached via `EXTERNAL_BOT_API_URL` |
-| `brief-notifier` | Local `functions-framework` container | **Google Cloud Functions (2nd Gen)** (`gcloud functions deploy brief-notifier --gen2 --runtime=python312`) reached via `BRIEF_NOTIFIER_FUNCTION_URL` |
-| PostgreSQL + `pgvector` | `pgvector/pgvector:pg16` container | **Cloud SQL for PostgreSQL 16** (`pgvector` enabled) reached via `DATABASE_URL` |
+| `mia-frontend`, `mia-backend`, `mia-search` | Containers on `mia-network` | **Zonal Private GKE Cluster (`mia-gke`)** with 2× `e2-medium` (30 GB disk), GCE Ingress + Cloud Load Balancer + Managed SSL, HPA (`1–5` / `1–4` pods) |
+| `meeting-bot` | Container with `Xvfb` + `PulseAudio` | **Compute Engine VM (`mia-meeting-bot`)** (`e2-medium`, 30 GB disk), `:3000` firewalled to VPC/pod CIDRs (`10.10.0.0/20`, `10.20.0.0/16`) |
+| `brief-notifier` | Local `functions-framework` container | **Cloud Functions (2nd Gen)** (`python312`, 256 MB, `min=0, max=10`) with `X-Internal-Service-Secret` HMAC auth |
+| PostgreSQL 16 + `pgvector` | `pgvector/pgvector:pg16` container | **Cloud SQL for PostgreSQL 16** (`db-g1-small` Enterprise, 20 GB SSD) over Private Service Access |
+| Credentials & API Keys | Local `.env` (gitignored) | **GCP Secret Manager** (zero credentials committed to Git) |
+
+---
+
+## Option A: Local Quickstart (Docker Compose)
+
+1. Copy the environment template and fill in local credentials:
+   ```bash
+   cp env.example .env
+   ```
+2. Build and start all 6 containers:
+   ```bash
+   docker compose up --build
+   ```
+3. Open `http://localhost:3000` (with `DISABLE_PASSWORD_SIGNUP=false`, native email/password signup and login work immediately).
+
+---
+
+## Option B: Full GCP Replication (Terraform + GKE + Locust)
+
+### Prerequisites
+- `gcloud` CLI, `terraform` (`>= 1.6`), `kubectl`, `gke-gcloud-auth-plugin`, `python3`
+
+### 1. Provision GCP Infrastructure (Terraform IaC)
+```bash
+cd infra/terraform
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your GCP project_id and allowed signup emails
+
+export CLOUDSDK_CORE_ACCOUNT=your-account@gmail.com
+export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+
+terraform init
+terraform apply
+```
+
+### 2. Populate User API & OAuth Secrets (Optional for Benchmarks, Required for Live AI/OAuth)
+```bash
+./scripts/set_user_secrets.sh
+```
+
+### 3. Build & Push `linux/amd64` Images via Cloud Build
+```bash
+./scripts/build_push_images.sh
+```
+
+### 4. Deploy Kubernetes Workloads, Cloud SQL Schema & Bot VM
+```bash
+./scripts/sync_secrets_and_deploy.sh
+# Once your DNS A record points to `terraform -chdir=infra/terraform output -raw ingress_static_ip`:
+# ./scripts/sync_secrets_and_deploy.sh --use-domain
+```
+
+### 5. Run External Locust + HPA Performance Benchmarks
+```bash
+python3 -m venv locust/.venv
+locust/.venv/bin/pip install -r locust/requirements.txt
+./locust/run_experiments.sh
+locust/.venv/bin/python locust/plot_results.py
+```
+
+### 6. Clean Teardown (Prevent Ongoing Billing)
+```bash
+cd infra/terraform
+export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+terraform destroy
+```
