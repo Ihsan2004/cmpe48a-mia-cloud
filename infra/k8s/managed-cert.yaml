@@ -1,0 +1,8 @@
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: cmpe48a-cert
+  namespace: mia
+spec:
+  domains:
+    - cmpe48a.syncrun.net
