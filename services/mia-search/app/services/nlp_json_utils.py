@@ -9,7 +9,7 @@ from app.utils.openai_gateway import create_chat_completion
 def parse_json_with_retry(
     response_text: str,
     max_retries: int = 2,
-    repair_model: str = "gpt-5.4",
+    repair_model: str = "gpt-6-luna",
 ) -> Dict[str, Any]:
     """Parse JSON with lightweight cleanup and LLM-based self-repair fallback."""
     cleaned = _strip_markdown_json(response_text)

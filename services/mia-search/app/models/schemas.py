@@ -90,7 +90,7 @@ class ChunkTelemetry(BaseModel):
     latency_ms: int
     retry_count: int
     items_extracted: int
-    model_used: str = "gpt-5.4"
+    model_used: str = "gpt-6.1-terra"
 
 
 class MergeTelemetry(BaseModel):

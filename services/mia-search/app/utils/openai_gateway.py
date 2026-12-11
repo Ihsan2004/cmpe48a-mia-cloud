@@ -88,6 +88,10 @@ def create_chat_completion(
     timeout_sec = timeout if timeout is not None else DEFAULT_CHAT_TIMEOUT_SEC
     retries = DEFAULT_MAX_RETRIES if max_retries is None else max(0, max_retries)
 
+    # GPT-5/GPT-6 reasoning-family models only support default temperature (1)
+    if model.startswith(("gpt-5", "gpt-6")):
+        kwargs.pop("temperature", None)
+
     def _invoke() -> Any:
         client = get_openai_client()
         return client.chat.completions.create(

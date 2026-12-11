@@ -8,11 +8,11 @@ from collections import Counter
 from app.services.nlp_json_utils import parse_json_with_retry
 from app.utils.openai_gateway import create_chat_completion, extract_usage, TokenAccumulator
 
-# Model configuration - Using latest GPT-5.2 models
-OPTIMIZER_MODEL = "gpt-5.4"       # GPT-5.2 for prompt optimization
-MAIN_MODEL = "gpt-5.4"            # GPT-5.2 for final generation (advanced reasoning)
-CORRECTOR_MODEL = "gpt-5.4"         # GPT-4o for transcript correction (faster, cost-effective)
-FALLBACK_MODEL = "gpt-5.4"          # Fallback model for unstable chunks
+# Model configuration - Hybrid GPT-6 (Terra for core reasoning, Luna for fast lightweight steps)
+OPTIMIZER_MODEL = "gpt-6-luna"    # Fast, cost-effective prompt optimization & segmentation
+MAIN_MODEL = "gpt-6.1-terra"      # High-quality reasoning for final summaries & structured reduce
+CORRECTOR_MODEL = "gpt-6-luna"    # Fast, cost-effective transcript correction
+FALLBACK_MODEL = "gpt-6-luna"     # Fast fallback model for unstable chunks
 
 # Shared Technical Glossary (Single Source of Truth)
 GLOSSARY_TERMS = [
@@ -630,14 +630,14 @@ SADECE JSON LISTESI DÖNDÜR:"""
 
         try:
             response = create_chat_completion(
-                model="gpt-5.4",
+                model=OPTIMIZER_MODEL,
                 messages=[
                     {"role": "system", "content": "Sen bir JSON makinesisn. Sadece [10, 25, 44] formatında liste döndür."},
                     {"role": "user", "content": prompt}
                 ],
                 max_completion_tokens=500
             )
-            self._track_usage(response, "gpt-5.4")
+            self._track_usage(response, OPTIMIZER_MODEL)
 
             response_text = response.choices[0].message.content.strip()
             split_indices = parse_json_with_retry(response_text)
@@ -1274,15 +1274,15 @@ YANIT FORMATI: Düz markdown metin. JSON KULLANMA. Başlıklar için ### kullan.
 
         try:
             response = create_chat_completion(
-                model="gpt-5.4",
+                model=MAIN_MODEL,
                 messages=[
                     {"role": "system", "content": "Sen MIA, toplantı analizi uzmanısın. Düz markdown formatında detaylı toplantı özeti yazarsın."},
                     {"role": "user", "content": prompt}
                 ],
                 max_completion_tokens=4000 if duration_minutes >= 30 else 2500
             )
-            self._last_narrative_usage = extract_usage(response, "gpt-5.4")
-            self._track_usage(response, "gpt-5.4")
+            self._last_narrative_usage = extract_usage(response, MAIN_MODEL)
+            self._track_usage(response, MAIN_MODEL)
             narrative = response.choices[0].message.content.strip()
             if narrative:
                 print(f"✅ Narrative reduce complete ({len(narrative)} chars)")
@@ -1388,15 +1388,15 @@ YANIT FORMATI (JSON):
 
         try:
             response = create_chat_completion(
-                model="gpt-5.4",
+                model=MAIN_MODEL,
                 messages=[
                     {"role": "system", "content": "Sen MIA, toplantı analizi uzmanısın. Yapısal veri birleştirme yaparsın. Yanıtın JSON formatındadır."},
                     {"role": "user", "content": prompt}
                 ],
                 max_completion_tokens=2500
             )
-            self._last_structured_usage = extract_usage(response, "gpt-5.4")
-            self._track_usage(response, "gpt-5.4")
+            self._last_structured_usage = extract_usage(response, MAIN_MODEL)
+            self._track_usage(response, MAIN_MODEL)
             response_text = response.choices[0].message.content.strip()
             result = parse_json_with_retry(response_text)
 

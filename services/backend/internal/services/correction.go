@@ -51,7 +51,7 @@ const (
 
 	// Retry settings
 	correctionMaxRetries = 2
-	correctionModel      = "gpt-5.4"
+	correctionModel      = "gpt-6-luna"
 
 	// Circuit breaker settings
 	// After cbFailThreshold consecutive failures, circuit opens.

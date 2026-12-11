@@ -17,7 +17,7 @@ from app.services.nlp_json_utils import parse_json_with_retry
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_MODEL = "gpt-5.4"
+EXTRACTION_MODEL = "gpt-6.1-terra"
 
 # Chunking thresholds
 SHORT_TRANSCRIPT_CHARS = 12000  # ~3000 tokens — single call

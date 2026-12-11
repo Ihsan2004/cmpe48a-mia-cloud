@@ -127,7 +127,7 @@ func (e *DecisionExtractor) ExtractFromMeeting(meetingID, userID uuid.UUID, chai
 	extractResp, err := e.callExtractionService(meetingID, transcript, segments, confirmedTexts, chainItems)
 	if err != nil {
 		// Record failure in usage_logs so metrics can track extraction_success_rate
-		e.usageRecorder.Record(userID, nil, &meetingID, "decision_extraction", "openai", "gpt-5.4",
+		e.usageRecorder.Record(userID, nil, &meetingID, "decision_extraction", "openai", "gpt-6.1-terra",
 			0, 0, 0, map[string]interface{}{"status": "failed", "error": err.Error()})
 		slog.Error("extraction service call failed", "meeting_id", meetingID, "error", err)
 		return fmt.Errorf("extraction failed: %w", err)
@@ -153,7 +153,7 @@ func (e *DecisionExtractor) ExtractFromMeeting(meetingID, userID uuid.UUID, chai
 		metadata["chunks"] = len(extractResp.ChunkTelemetry)
 		metadata["failed_chunks"] = failedChunks
 	}
-	e.usageRecorder.Record(userID, nil, &meetingID, "decision_extraction", "openai", "gpt-5.4",
+	e.usageRecorder.Record(userID, nil, &meetingID, "decision_extraction", "openai", "gpt-6.1-terra",
 		derefInt(extractResp.UsagePromptTokens), derefInt(extractResp.UsageCompletionTokens), 0, metadata)
 
 	// 5. Handle merge operations

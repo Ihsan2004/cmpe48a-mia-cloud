@@ -21,7 +21,9 @@ var modelPricing = map[string]struct {
 	AudioPerMinute   float64
 }{
 	// OpenAI chat models
-	"gpt-5.4":      {InputPerMillion: 2.50, OutputPerMillion: 10.00},
+	"gpt-6.1-terra": {InputPerMillion: 1.00, OutputPerMillion: 5.00},
+	"gpt-6-luna":    {InputPerMillion: 0.10, OutputPerMillion: 0.50},
+	"gpt-5.4":       {InputPerMillion: 2.50, OutputPerMillion: 10.00},
 	"gpt-4o":       {InputPerMillion: 2.50, OutputPerMillion: 10.00},
 	"gpt-4.1":      {InputPerMillion: 2.00, OutputPerMillion: 8.00},
 	"gpt-4.1-mini": {InputPerMillion: 0.40, OutputPerMillion: 1.60},

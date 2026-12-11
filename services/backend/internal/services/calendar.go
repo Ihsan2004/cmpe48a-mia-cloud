@@ -92,6 +92,7 @@ func extractURLFromText(text string) *string {
 		`https?://teams\.microsoft\.com/l/meetup-join/[^\s<>"']+`,
 		`https?://teams\.microsoft\.com/meet/[^\s<>"']+`,
 		`https?://teams\.microsoft\.com/l/meeting/[^\s<>"']+`,
+		`https?://teams\.live\.com/meet/[^\s<>"']+`,
 		// Webex
 		`https?://[^\s<>"']+\.webex\.com/[^\s<>"']+`,
 		`https?://webex\.com/[^\s<>"']+`,

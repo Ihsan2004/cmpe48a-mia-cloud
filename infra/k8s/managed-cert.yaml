@@ -1,7 +1,7 @@
 apiVersion: networking.gke.io/v1
 kind: ManagedCertificate
 metadata:
-  name: cmpe48a-cert
+  name: cmpe48a-cert-v2
   namespace: mia
 spec:
   domains:

@@ -3,7 +3,9 @@
 **Course:** CMPE 48A — Cloud Computing  
 **Student:** Faik İhsan Südüpak (`2022400084`)  
 **Project Type:** Individual Term Project (+ Terraform IaC Bonus)  
-**Target GCP Region:** `europe-west1` (`europe-west1-b`)
+**Target GCP Region:** `europe-west1` (`europe-west1-b`)  
+**Live Deployment:** https://cmpe48a.syncrun.net  
+**Demo Video (1:45):** https://youtu.be/BIbsF3BxHgI
 
 ## Overview
 

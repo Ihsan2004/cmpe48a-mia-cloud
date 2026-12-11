@@ -186,13 +186,29 @@ export class GoogleMeetBot extends MeetBotBase {
       this._logger.info('Google Meet bot is on the unsupported page...', { googleMeetPageStatus, meetingId });
     }
 
+    // Google Meet may show a "Continue as guest" gate before revealing the name input
+    if (!signedIn) {
+      try {
+        const guestBtn = this.page.locator('button', { hasText: /continue as guest/i }).first();
+        if (await guestBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+          this._logger.info('Clicking "Continue as guest" button...');
+          await guestBtn.click();
+          await this.page.waitForTimeout(1500);
+        }
+      } catch {
+        // Ignore if not present
+      }
+    }
+
     // Name field: when signed in, Meet may skip the name input ("Join as <account name>")
+    const nameInputSelector =
+      'input[type="text"][aria-label="Your name"], input[type="text"][aria-label="Enter your name"], input[type="text"][placeholder="Your name"], input[type="text"][placeholder="Enter your name"]';
     let nameFieldFound = false;
     try {
       this._logger.info('Waiting for the input field to be visible...');
       await retryActionWithWait(
         'Waiting for the input field',
-        async () => await this.page.waitForSelector('input[type="text"][aria-label="Your name"]', { timeout: 10000 }),
+        async () => await this.page.waitForSelector(nameInputSelector, { timeout: 10000 }),
         this._logger,
         signedIn ? 1 : 2, // fewer retries if signed in (name field may not exist)
         3000,
@@ -209,7 +225,7 @@ export class GoogleMeetBot extends MeetBotBase {
     if (nameFieldFound) {
       await this.page.waitForTimeout(1000);
       this._logger.info('Filling the input field with the name...');
-      await this.page.fill('input[type="text"][aria-label="Your name"]', name ? name : 'Mia Notetaker');
+      await this.page.locator(nameInputSelector).first().fill(name ? name : 'Mia Notetaker');
     }
 
     this._logger.info('Name filled, clicking join button...');

@@ -333,7 +333,7 @@ func (s *PostMeetingService) ProcessMeetingCompletion(meetingID *uuid.UUID, meet
 
 	// Record usage
 	if summaryResponse.UsageTotalTokens > 0 {
-		s.usageRecorder.Record(meeting.UserID, nil, &meeting.ID, "summarize", "openai", "gpt-5.4",
+		s.usageRecorder.Record(meeting.UserID, nil, &meeting.ID, "summarize", "openai", "gpt-6.1-terra",
 			summaryResponse.UsagePromptTokens, summaryResponse.UsageCompletionTokens, 0, nil)
 	}
 

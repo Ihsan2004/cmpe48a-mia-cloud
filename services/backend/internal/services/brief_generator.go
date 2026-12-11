@@ -256,13 +256,12 @@ Kurallar:
 	userPrompt := strings.Join(parts, "\n")
 
 	reqBody := map[string]interface{}{
-		"model": "gpt-5.4",
+		"model": "gpt-6.1-terra",
 		"messages": []map[string]string{
 			{"role": "system", "content": systemPrompt},
 			{"role": "user", "content": userPrompt},
 		},
-		"max_tokens":  1000,
-		"temperature": 0.4,
+		"max_completion_tokens": 1000,
 	}
 
 	jsonData, err := json.Marshal(reqBody)
@@ -313,7 +312,7 @@ Kurallar:
 
 	// Record usage
 	if openAIResp.Usage.TotalTokens > 0 {
-		g.usageRecorder.Record(userID, nil, &meetingID, "brief_generation", "openai", "gpt-5.4",
+		g.usageRecorder.Record(userID, nil, &meetingID, "brief_generation", "openai", "gpt-6.1-terra",
 			openAIResp.Usage.PromptTokens, openAIResp.Usage.CompletionTokens, 0, nil)
 	}
 
