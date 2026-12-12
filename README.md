@@ -5,7 +5,8 @@
 **Project Type:** Individual Term Project (+ Terraform IaC Bonus)  
 **Target GCP Region:** `europe-west1` (`europe-west1-b`)  
 **Live Deployment:** https://cmpe48a.syncrun.net  
-**Demo Video (1:45):** https://youtu.be/BIbsF3BxHgI
+**Demo Video (1:45):** https://youtu.be/BIbsF3BxHgI  
+**Presentation Slides:** [docs/CMPE48A_MIA_Presentation.pdf](https://github.com/Ihsan2004/cmpe48a-mia-cloud/blob/main/docs/CMPE48A_MIA_Presentation.pdf) ([PPTX](https://github.com/Ihsan2004/cmpe48a-mia-cloud/blob/main/docs/CMPE48A_MIA_Presentation.pptx))
 
 ## Overview
 
